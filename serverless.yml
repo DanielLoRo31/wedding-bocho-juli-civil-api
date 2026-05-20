@@ -1,0 +1,145 @@
+service: wedding-juli-bocho
+app: wedding-juli-bocho
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: us-east-2
+  stage: dev
+  httpApi:
+    cors: #true
+      allowedOrigins:
+        - '*'   # Permitir todos los orígenes (puedes limitarlo a tus dominios)
+      allowedHeaders:
+        - Content-Type
+        - Authorization
+        - X-Amz-Date
+        - X-Api-Key
+        - X-Amz-Security-Token
+        - X-Amz-User-Agent
+        - xv-caro-clave # Tu encabezado personalizado
+      allowedMethods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      # allowCredentials: true
+  environment:
+    DYNAMODB_TABLE: ${self:service}-${opt:stage, self:provider.stage}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:BatchWriteItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+          Resource: "arn:aws:dynamodb:${opt:region, self:provider.region}:*:table/${self:provider.environment.DYNAMODB_TABLE}"
+
+package:
+  individually: true
+  patterns:
+    - "!node_modules/**"
+    - "!layers/**"
+    - "!tests/**"
+    - "!docs/**"
+    - "!coverage/**"
+
+functions:
+  createGuest:
+    handler: src/handlers/invite.create
+    description: Create Invite
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/invite.ts"
+    events:
+      - httpApi:
+          method: POST
+          path: /invite
+
+  listGuest:
+    handler: src/handlers/invite.get
+    description: List Guests
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/invite.ts"
+    events:
+      - httpApi:
+          method: GET
+          path: /invite
+        
+  getGuest:
+    handler: src/handlers/invite.getById
+    description: Get Invite By Id
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/invite.ts"
+    events:
+      - httpApi:
+          method: GET
+          path: /invite/{id}
+        
+  updateGuest:
+    handler: src/handlers/invite.update
+    description: Update Invite
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/invite.ts"
+    events:
+      - httpApi:
+          method: PUT
+          path: /invite/{id}
+  
+  deleteGuest:
+    handler: src/handlers/invite.deleteInvite
+    description: Delete Invite
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/invite.ts"
+    events:
+      - httpApi:
+          method: DELETE
+          path: /invite/{id}
+  csv:
+    handler: src/handlers/guestCSV.uploadAllResources
+    package:
+      patterns:
+        - "!src/**"
+        - "src/handlers/guestCSV.ts"
+        - "src/assets/csv/*.csv"
+    events:
+      - httpApi:
+          method: GET
+          path: /csv
+
+resources:
+  Resources:
+    TodosDynamoDbTable:
+      Type: 'AWS::DynamoDB::Table'
+      DeletionPolicy: Retain
+      Properties:
+        AttributeDefinitions:
+          -
+            AttributeName: id
+            AttributeType: S
+        KeySchema:
+          -
+            AttributeName: id
+            KeyType: HASH
+        ProvisionedThroughput:
+          ReadCapacityUnits: 1
+          WriteCapacityUnits: 1
+        TableName: ${self:provider.environment.DYNAMODB_TABLE}
+
+plugins:
+  - serverless-offline

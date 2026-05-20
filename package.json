@@ -1,0 +1,24 @@
+{
+  "name": "wedding-juli-bocho-api",
+  "version": "1.0.0",
+  "description": "API BODA JULI Y BOCHO",
+  "main": "index.js",
+  "scripts": {
+    "start": "serverless offline",
+    "deploy": "AWS_PROFILE=daniyei serverless deploy"
+  },
+  "keywords": [],
+  "author": "YEI SOLUTIONS",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.147",
+    "@types/node": "^25.9.1",
+    "csv-parser": "^3.2.1",
+    "serverless": "^4.6.4",
+    "serverless-offline": "^14.4.0"
+  },
+  "dependencies": {
+    "aws-sdk": "^2.1692.0",
+    "uuid": "^11.1.0"
+  }
+}
