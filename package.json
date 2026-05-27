@@ -4,7 +4,7 @@
   "description": "API BODA JULI Y BOCHO",
   "main": "index.js",
   "scripts": {
-    "start": "serverless offline",
+    "start": "AWS_PROFILE=daniyei serverless offline",
     "deploy": "AWS_PROFILE=daniyei serverless deploy"
   },
   "keywords": [],

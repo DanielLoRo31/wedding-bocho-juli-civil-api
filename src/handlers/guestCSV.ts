@@ -7,10 +7,11 @@ import { codeInvitation } from "../utils/sanitize";
 import { errorResponse, successResponse } from "../utils/response";
 
 const TableName: string = process.env.DYNAMODB_TABLE!;
-const dynamodb = new DynamoDB.DocumentClient();
+const region = process.env.AWS_REGION || "us-east-2";
+const dynamodb = new DynamoDB.DocumentClient({ region });
 
 export const dynamoConstruct = () => {
-  return new DynamoDB.DocumentClient();
+  return new DynamoDB.DocumentClient({ region });
 };
 
 function readCSVFile(filePath) {
@@ -45,6 +46,60 @@ async function insertMultipleItems(items) {
   };
 
   return await dynamodb.batchWrite(params).promise();
+}
+//#region Peticiones
+export async function uploadAll() {
+  try {
+    const results = await readCSVFile("src/assets/csv/lista.csv");
+
+    // (results as any[]).unshift({})
+
+    const reduceRes: any = (results as any[]).reduce((r, a) => {
+      r[a.nameInvite] = r[a.nameInvite] || {
+        persons: [],
+        confirm: false
+      };
+      r[a.nameInvite].confirm = a.confirm ? true : false;
+      r[a.nameInvite].persons.push({
+        id: codeInvitation(a.namePerson),
+        namePerson: a.namePerson,
+        table: a.table,
+      });
+      return r;
+    }, Object.create(null));
+    
+
+    const guestList: IInvite[] = Object.keys(reduceRes).map((key) => {
+      return {
+        id: codeInvitation(key),
+        nameInvite: key,
+        confirm: reduceRes[key].confirm,
+        totalPersons: (reduceRes[key].persons as IPerson[]).length,
+        persons: reduceRes[key].persons,
+      };
+    });
+
+    let counter = 0;
+
+    do {
+      let arrayAux: IInvite[] = [];
+      let auxCounter =
+        counter + 20 <= guestList.length ? counter + 20 : guestList.length;
+      for (let i = counter; i < auxCounter; i++) {
+        // console.log(i)
+        arrayAux.push(guestList[i]);
+      }
+
+      await insertMultipleItems(arrayAux);
+
+      counter = auxCounter;
+    } while (counter < guestList.length);
+
+    return JSON.stringify(guestList);
+  } catch (error) {
+    console.log(error);
+    return errorResponse("Could not fetch any Guest.", error.statusCode);
+  }
 }
 
 export async function uploadAllResources() {

@@ -14,9 +14,10 @@ import {
 import { IInvite } from "../models/invite.model";
 
 const TableName: string = process.env.DYNAMODB_TABLE!;
+const region = process.env.AWS_REGION || "us-east-2";
 
 export const dynamoConstruct = () => {
-  return new DynamoDB.DocumentClient();
+  return new DynamoDB.DocumentClient({ region });
 };
 
 export const get: APIGatewayProxyHandler = async (event, context) => {

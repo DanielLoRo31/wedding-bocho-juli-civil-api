@@ -14,7 +14,12 @@ export const orderArray = (items: any[], param: string): any[] => {
 };
 
 export const codeInvitation = (nombre: string): string => {
-  let namesArray = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g,"").split(" ");
+  const sanitizedName = nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .trim();
+  const namesArray = sanitizedName.split(/\s+/).filter(Boolean);
   let code = "";
   namesArray.forEach((n) => {
     code += n[0].toUpperCase();
