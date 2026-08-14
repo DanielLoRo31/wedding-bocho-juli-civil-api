@@ -111,7 +111,7 @@ functions:
           method: DELETE
           path: /invite/{id}
   csv:
-    handler: src/handlers/guestCSV.uploadAllResources
+    handler: src/handlers/guestCSV.uploadAll
     package:
       patterns:
         - "!src/**"

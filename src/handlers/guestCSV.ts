@@ -47,24 +47,115 @@ async function insertMultipleItems(items) {
 
   return await dynamodb.batchWrite(params).promise();
 }
+
+async function deleteMultipleItems(keys: DynamoDB.DocumentClient.Key[]) {
+  const RequestItems = {};
+
+  RequestItems[TableName] = keys.map((key) => ({
+    DeleteRequest: {
+      Key: key,
+    },
+  }));
+
+  const params = {
+    RequestItems,
+  };
+
+  let response = await dynamodb.batchWrite(params).promise();
+
+  while (
+    response.UnprocessedItems &&
+    response.UnprocessedItems[TableName] &&
+    response.UnprocessedItems[TableName].length
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    response = await dynamodb.batchWrite({
+      RequestItems: response.UnprocessedItems,
+    }).promise();
+  }
+
+  return response;
+}
+
+export async function deleteAllGuest() {
+  try {
+    let lastEvaluatedKey: DynamoDB.DocumentClient.Key | undefined;
+    const keys: DynamoDB.DocumentClient.Key[] = [];
+
+    do {
+      const result = await dynamodb.scan({
+        TableName,
+        ProjectionExpression: "id",
+        ExclusiveStartKey: lastEvaluatedKey,
+      }).promise();
+
+      keys.push(...(result.Items || []).map((item) => ({ id: item.id })));
+      lastEvaluatedKey = result.LastEvaluatedKey;
+    } while (lastEvaluatedKey);
+
+    let counter = 0;
+
+    while (counter < keys.length) {
+      const keysToDelete = keys.slice(counter, counter + 25);
+      await deleteMultipleItems(keysToDelete);
+      counter += 25;
+    }
+
+    const result = {
+      message: "Guests deleted successfully",
+      deleted: keys.length,
+    };
+
+    console.log(result);
+    return result;
+  } catch (error) {
+    console.log(error);
+    throw error;
+  }
+}
+
+if (require.main === module && process.argv.includes("--delete-all-guest")) {
+  deleteAllGuest()
+    .then(() => process.exit(0))
+    .catch(() => process.exit(1));
+}
 //#region Peticiones
 export async function uploadAll() {
   try {
-    const results = await readCSVFile("src/assets/csv/lista.csv");
+    const results = await readCSVFile("src/assets/csv/listaNames.csv") as {
+      nameInvite: string;
+      namePerson: string;
+      child: string;
+      contact: string;
+    }[];
 
-    // (results as any[]).unshift({})
+    const reduceRes: Record<string, {
+      contact?: string;
+      persons: IPerson[];
+      confirm: boolean;
+      sent: boolean;
+    }> = results.reduce((r, a) => {
+      const nameInvite = a.nameInvite.trim();
+      const namePerson = a.namePerson.trim();
 
-    const reduceRes: any = (results as any[]).reduce((r, a) => {
-      r[a.nameInvite] = r[a.nameInvite] || {
+      if (!nameInvite || !namePerson) return r;
+
+      r[nameInvite] = r[nameInvite] || {
+        contact: a.contact,
         persons: [],
-        confirm: false
+        confirm: false,
+        sent: false,
       };
-      r[a.nameInvite].confirm = a.confirm ? true : false;
-      r[a.nameInvite].persons.push({
-        id: codeInvitation(a.namePerson),
-        namePerson: a.namePerson,
-        table: a.table,
+
+      r[nameInvite].contact = r[nameInvite].contact || a.contact;
+      r[nameInvite].persons.push({
+        id: codeInvitation(namePerson),
+        namePerson,
+        table: "SIN ASIGNAR",
+        confirm: false,
+        isChild: a.child?.toLowerCase().trim() === "true",
       });
+
       return r;
     }, Object.create(null));
     
@@ -74,8 +165,10 @@ export async function uploadAll() {
         id: codeInvitation(key),
         nameInvite: key,
         confirm: reduceRes[key].confirm,
-        totalPersons: (reduceRes[key].persons as IPerson[]).length,
+        totalPersons: reduceRes[key].persons.length,
         persons: reduceRes[key].persons,
+        sent: reduceRes[key].sent,
+        contact: reduceRes[key].contact,
       };
     });
 
